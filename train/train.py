@@ -1,3 +1,4 @@
+import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -9,6 +10,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 
+
 class VQATrainer:
     def __init__(self, model, train_loader, val_loader, num_answers, device='cuda'):
         self.model = model.to(device)
@@ -17,12 +19,13 @@ class VQATrainer:
         self.device = device
         self.num_answers = num_answers
 
+
         # 损失函数和优化器
         self.criterion = nn.CrossEntropyLoss()
         self.optimizer = optim.AdamW(
-            model.parameters(),
+            [p for p in model.parameters() if p.requires_grad],  # 只优化需要梯度的参数
             lr=2e-5,
-            weight_decay=0.01
+            weight_decay=2e-6
         )
         self.scheduler = CosineAnnealingLR(self.optimizer, T_max=50)
 
@@ -97,7 +100,7 @@ class VQATrainer:
 
         return avg_loss, accuracy
 
-    def train(self, num_epochs=50, save_path='best_model.pth'):
+    def train(self, num_epochs=50,save_dir=r"/home/zhouyuqing/Models/MoEBiomedVQA", save_pth_name='best_model.pth'):
         best_accuracy = 0
 
         print("Starting training...")
@@ -126,7 +129,7 @@ class VQATrainer:
                     'optimizer_state_dict': self.optimizer.state_dict(),
                     'val_accuracy': val_accuracy,
                     'val_loss': val_loss
-                }, save_path)
+                }, os.path.join(save_dir,save_pth_name))
                 print(f'  New best model saved with accuracy: {val_accuracy:.2f}%')
 
             print('-' * 50)
