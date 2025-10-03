@@ -1,0 +1,427 @@
+/home/zhouyuqing/miniconda3/bin/conda run -n MoEBiomedVQA --no-capture-output python /home/zhouyuqing/RemoteProjects/MoEBiomedVQA/train/train_vqa_rad.py
+Using device: cuda
+Loading data...
+成功从本地加载BiomedCLIP tokenizer
+从本地加载BiomedCLIP特征提取器失败: Can't load feature extractor for '/home/zhouyuqing/Models/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure '/home/zhouyuqing/Models/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224' is the correct path to a directory containing a preprocessor_config.json file
+加载CLIP特征提取器失败: local variable 'CLIPFeatureExtractor' referenced before assignment
+使用简单特征提取器
+Loaded 1297 samples
+Number of unique answers: 64
+Creating model...
+正在使用 open_clip 加载 BiomedCLIP 模型...
+成功加载 BiomedCLIP 模型
+Starting training...
+Epoch 1 Training: 100%|████████████| 65/65 [00:08<00:00,  7.49it/s, loss=2.7007]
+Epoch 1 Validation: 100%|█| 17/17 [00:01<00:00, 10.00it/s, loss=1.2423, acc=49.2
+Epoch 1/50:
+  Train Loss: 3.1507
+  Val Loss: 1.4509
+  Val Accuracy: 49.23%
+  Learning Rate: 2.00e-05
+  New best model saved with accuracy: 49.23%
+--------------------------------------------------
+Epoch 2 Training: 100%|████████████| 65/65 [00:08<00:00,  7.77it/s, loss=1.3439]
+Epoch 2 Validation: 100%|█| 17/17 [00:01<00:00,  9.61it/s, loss=0.6773, acc=56.5
+Epoch 2/50:
+  Train Loss: 1.7968
+  Val Loss: 1.0548
+  Val Accuracy: 56.54%
+  Learning Rate: 1.99e-05
+  New best model saved with accuracy: 56.54%
+--------------------------------------------------
+Epoch 3 Training: 100%|████████████| 65/65 [00:07<00:00,  8.13it/s, loss=1.3778]
+Epoch 3 Validation: 100%|█| 17/17 [00:02<00:00,  6.91it/s, loss=0.5769, acc=58.4
+Epoch 3/50:
+  Train Loss: 1.3697
+  Val Loss: 1.0585
+  Val Accuracy: 58.46%
+  Learning Rate: 1.98e-05
+  New best model saved with accuracy: 58.46%
+--------------------------------------------------
+Epoch 4 Training: 100%|████████████| 65/65 [00:09<00:00,  7.03it/s, loss=1.1235]
+Epoch 4 Validation: 100%|█| 17/17 [00:02<00:00,  7.81it/s, loss=0.5208, acc=56.5
+Epoch 4/50:
+  Train Loss: 1.3196
+  Val Loss: 1.0684
+  Val Accuracy: 56.54%
+  Learning Rate: 1.97e-05
+--------------------------------------------------
+Epoch 5 Training: 100%|████████████| 65/65 [00:08<00:00,  7.83it/s, loss=1.6754]
+Epoch 5 Validation: 100%|█| 17/17 [00:01<00:00,  9.18it/s, loss=0.6083, acc=56.9
+Epoch 5/50:
+  Train Loss: 1.2996
+  Val Loss: 1.0934
+  Val Accuracy: 56.92%
+  Learning Rate: 1.95e-05
+--------------------------------------------------
+Epoch 6 Training: 100%|████████████| 65/65 [00:07<00:00,  8.50it/s, loss=1.2101]
+Epoch 6 Validation: 100%|█| 17/17 [00:02<00:00,  6.64it/s, loss=0.4173, acc=57.6
+Epoch 6/50:
+  Train Loss: 1.3078
+  Val Loss: 1.0643
+  Val Accuracy: 57.69%
+  Learning Rate: 1.93e-05
+--------------------------------------------------
+Epoch 7 Training: 100%|████████████| 65/65 [00:08<00:00,  8.06it/s, loss=1.1063]
+Epoch 7 Validation: 100%|█| 17/17 [00:01<00:00,  9.90it/s, loss=0.4405, acc=58.8
+Epoch 7/50:
+  Train Loss: 1.2889
+  Val Loss: 1.0757
+  Val Accuracy: 58.85%
+  Learning Rate: 1.90e-05
+  New best model saved with accuracy: 58.85%
+--------------------------------------------------
+Epoch 8 Training: 100%|████████████| 65/65 [00:09<00:00,  6.86it/s, loss=1.6641]
+Epoch 8 Validation: 100%|█| 17/17 [00:02<00:00,  7.90it/s, loss=0.3237, acc=58.8
+Epoch 8/50:
+  Train Loss: 1.2788
+  Val Loss: 1.0616
+  Val Accuracy: 58.85%
+  Learning Rate: 1.88e-05
+--------------------------------------------------
+Epoch 9 Training: 100%|████████████| 65/65 [00:09<00:00,  7.19it/s, loss=1.7431]
+Epoch 9 Validation: 100%|█| 17/17 [00:02<00:00,  7.15it/s, loss=0.2883, acc=59.2
+Epoch 9/50:
+  Train Loss: 1.2597
+  Val Loss: 1.0554
+  Val Accuracy: 59.23%
+  Learning Rate: 1.84e-05
+  New best model saved with accuracy: 59.23%
+--------------------------------------------------
+Epoch 10 Training: 100%|███████████| 65/65 [00:07<00:00,  8.66it/s, loss=1.2531]
+Epoch 10 Validation: 100%|█| 17/17 [00:02<00:00,  6.97it/s, loss=0.3008, acc=60.
+Epoch 10/50:
+  Train Loss: 1.2368
+  Val Loss: 1.0598
+  Val Accuracy: 60.77%
+  Learning Rate: 1.81e-05
+  New best model saved with accuracy: 60.77%
+--------------------------------------------------
+Epoch 11 Training: 100%|███████████| 65/65 [00:08<00:00,  7.67it/s, loss=1.1854]
+Epoch 11 Validation: 100%|█| 17/17 [00:02<00:00,  6.59it/s, loss=0.3316, acc=60.
+Epoch 11/50:
+  Train Loss: 1.1997
+  Val Loss: 1.0761
+  Val Accuracy: 60.38%
+  Learning Rate: 1.77e-05
+--------------------------------------------------
+Epoch 12 Training: 100%|███████████| 65/65 [00:08<00:00,  7.46it/s, loss=1.6619]
+Epoch 12 Validation: 100%|█| 17/17 [00:02<00:00,  7.37it/s, loss=0.3196, acc=59.
+Epoch 12/50:
+  Train Loss: 1.2073
+  Val Loss: 1.0692
+  Val Accuracy: 59.62%
+  Learning Rate: 1.73e-05
+--------------------------------------------------
+Epoch 13 Training: 100%|███████████| 65/65 [00:08<00:00,  7.41it/s, loss=1.0641]
+Epoch 13 Validation: 100%|█| 17/17 [00:02<00:00,  6.71it/s, loss=0.3017, acc=59.
+Epoch 13/50:
+  Train Loss: 1.1444
+  Val Loss: 1.0602
+  Val Accuracy: 59.62%
+  Learning Rate: 1.68e-05
+--------------------------------------------------
+Epoch 14 Training: 100%|███████████| 65/65 [00:08<00:00,  7.98it/s, loss=0.5529]
+Epoch 14 Validation: 100%|█| 17/17 [00:02<00:00,  7.29it/s, loss=0.3338, acc=60.
+Epoch 14/50:
+  Train Loss: 1.1255
+  Val Loss: 1.0596
+  Val Accuracy: 60.00%
+  Learning Rate: 1.64e-05
+--------------------------------------------------
+Epoch 15 Training: 100%|███████████| 65/65 [00:08<00:00,  7.55it/s, loss=1.5079]
+Epoch 15 Validation: 100%|█| 17/17 [00:02<00:00,  6.91it/s, loss=0.3423, acc=60.
+Epoch 15/50:
+  Train Loss: 1.1177
+  Val Loss: 1.0487
+  Val Accuracy: 60.38%
+  Learning Rate: 1.59e-05
+--------------------------------------------------
+Epoch 16 Training: 100%|███████████| 65/65 [00:08<00:00,  7.83it/s, loss=0.8481]
+Epoch 16 Validation: 100%|█| 17/17 [00:02<00:00,  7.30it/s, loss=0.6157, acc=59.
+Epoch 16/50:
+  Train Loss: 1.0864
+  Val Loss: 1.0772
+  Val Accuracy: 59.62%
+  Learning Rate: 1.54e-05
+--------------------------------------------------
+Epoch 17 Training: 100%|███████████| 65/65 [00:08<00:00,  7.52it/s, loss=1.4370]
+Epoch 17 Validation: 100%|█| 17/17 [00:01<00:00,  9.75it/s, loss=0.5886, acc=63.
+Epoch 17/50:
+  Train Loss: 1.0828
+  Val Loss: 1.0588
+  Val Accuracy: 63.08%
+  Learning Rate: 1.48e-05
+  New best model saved with accuracy: 63.08%
+--------------------------------------------------
+Epoch 18 Training: 100%|███████████| 65/65 [00:08<00:00,  7.36it/s, loss=2.0241]
+Epoch 18 Validation: 100%|█| 17/17 [00:02<00:00,  7.34it/s, loss=0.6907, acc=63.
+Epoch 18/50:
+  Train Loss: 1.0606
+  Val Loss: 1.0502
+  Val Accuracy: 63.08%
+  Learning Rate: 1.43e-05
+--------------------------------------------------
+Epoch 19 Training: 100%|███████████| 65/65 [00:08<00:00,  7.55it/s, loss=1.4123]
+Epoch 19 Validation: 100%|█| 17/17 [00:02<00:00,  7.10it/s, loss=0.6833, acc=64.
+Epoch 19/50:
+  Train Loss: 1.0306
+  Val Loss: 1.0303
+  Val Accuracy: 64.23%
+  Learning Rate: 1.37e-05
+  New best model saved with accuracy: 64.23%
+--------------------------------------------------
+Epoch 20 Training: 100%|███████████| 65/65 [00:08<00:00,  7.91it/s, loss=0.8289]
+Epoch 20 Validation: 100%|█| 17/17 [00:02<00:00,  8.46it/s, loss=0.6802, acc=63.
+Epoch 20/50:
+  Train Loss: 0.9974
+  Val Loss: 1.0360
+  Val Accuracy: 63.85%
+  Learning Rate: 1.31e-05
+--------------------------------------------------
+Epoch 21 Training: 100%|███████████| 65/65 [00:08<00:00,  7.80it/s, loss=1.7922]
+Epoch 21 Validation: 100%|█| 17/17 [00:01<00:00,  9.28it/s, loss=0.8057, acc=61.
+Epoch 21/50:
+  Train Loss: 0.9951
+  Val Loss: 1.0611
+  Val Accuracy: 61.92%
+  Learning Rate: 1.25e-05
+--------------------------------------------------
+Epoch 22 Training: 100%|███████████| 65/65 [00:08<00:00,  7.47it/s, loss=1.2528]
+Epoch 22 Validation: 100%|█| 17/17 [00:02<00:00,  7.51it/s, loss=0.7961, acc=65.
+Epoch 22/50:
+  Train Loss: 0.9676
+  Val Loss: 1.0413
+  Val Accuracy: 65.38%
+  Learning Rate: 1.19e-05
+  New best model saved with accuracy: 65.38%
+--------------------------------------------------
+Epoch 23 Training: 100%|███████████| 65/65 [00:08<00:00,  7.61it/s, loss=0.2727]
+Epoch 23 Validation: 100%|█| 17/17 [00:02<00:00,  7.85it/s, loss=0.8511, acc=63.
+Epoch 23/50:
+  Train Loss: 0.9844
+  Val Loss: 1.0451
+  Val Accuracy: 63.85%
+  Learning Rate: 1.13e-05
+--------------------------------------------------
+Epoch 24 Training: 100%|███████████| 65/65 [00:07<00:00,  8.33it/s, loss=0.5572]
+Epoch 24 Validation: 100%|█| 17/17 [00:01<00:00,  8.84it/s, loss=0.9283, acc=63.
+Epoch 24/50:
+  Train Loss: 0.9266
+  Val Loss: 1.0654
+  Val Accuracy: 63.08%
+  Learning Rate: 1.06e-05
+--------------------------------------------------
+Epoch 25 Training: 100%|███████████| 65/65 [00:07<00:00,  8.15it/s, loss=0.6043]
+Epoch 25 Validation: 100%|█| 17/17 [00:01<00:00,  8.65it/s, loss=0.8659, acc=65.
+Epoch 25/50:
+  Train Loss: 0.9567
+  Val Loss: 1.0490
+  Val Accuracy: 65.00%
+  Learning Rate: 1.00e-05
+--------------------------------------------------
+Epoch 26 Training: 100%|███████████| 65/65 [00:08<00:00,  7.73it/s, loss=1.6188]
+Epoch 26 Validation: 100%|█| 17/17 [00:02<00:00,  7.96it/s, loss=0.9379, acc=65.
+Epoch 26/50:
+  Train Loss: 0.9194
+  Val Loss: 1.0567
+  Val Accuracy: 65.00%
+  Learning Rate: 9.37e-06
+--------------------------------------------------
+Epoch 27 Training: 100%|███████████| 65/65 [00:08<00:00,  7.25it/s, loss=0.8606]
+Epoch 27 Validation: 100%|█| 17/17 [00:02<00:00,  7.34it/s, loss=0.9777, acc=64.
+Epoch 27/50:
+  Train Loss: 0.9151
+  Val Loss: 1.0674
+  Val Accuracy: 64.23%
+  Learning Rate: 8.75e-06
+--------------------------------------------------
+Epoch 28 Training: 100%|███████████| 65/65 [00:08<00:00,  7.23it/s, loss=0.4584]
+Epoch 28 Validation: 100%|█| 17/17 [00:02<00:00,  7.94it/s, loss=0.9765, acc=65.
+Epoch 28/50:
+  Train Loss: 0.9010
+  Val Loss: 1.0610
+  Val Accuracy: 65.38%
+  Learning Rate: 8.13e-06
+--------------------------------------------------
+Epoch 29 Training: 100%|███████████| 65/65 [00:08<00:00,  7.51it/s, loss=0.6223]
+Epoch 29 Validation: 100%|█| 17/17 [00:01<00:00,  8.72it/s, loss=0.9720, acc=66.
+Epoch 29/50:
+  Train Loss: 0.9127
+  Val Loss: 1.0499
+  Val Accuracy: 66.15%
+  Learning Rate: 7.51e-06
+  New best model saved with accuracy: 66.15%
+--------------------------------------------------
+Epoch 30 Training: 100%|███████████| 65/65 [00:08<00:00,  7.60it/s, loss=0.5235]
+Epoch 30 Validation: 100%|█| 17/17 [00:02<00:00,  6.88it/s, loss=0.9675, acc=65.
+Epoch 30/50:
+  Train Loss: 0.8901
+  Val Loss: 1.0555
+  Val Accuracy: 65.00%
+  Learning Rate: 6.91e-06
+--------------------------------------------------
+Epoch 31 Training: 100%|███████████| 65/65 [00:08<00:00,  7.49it/s, loss=0.5689]
+Epoch 31 Validation: 100%|█| 17/17 [00:02<00:00,  7.28it/s, loss=1.0369, acc=63.
+Epoch 31/50:
+  Train Loss: 0.8811
+  Val Loss: 1.0851
+  Val Accuracy: 63.08%
+  Learning Rate: 6.32e-06
+--------------------------------------------------
+Epoch 32 Training: 100%|███████████| 65/65 [00:08<00:00,  7.56it/s, loss=0.7760]
+Epoch 32 Validation: 100%|█| 17/17 [00:02<00:00,  8.24it/s, loss=0.9825, acc=65.
+Epoch 32/50:
+  Train Loss: 0.8748
+  Val Loss: 1.0567
+  Val Accuracy: 65.00%
+  Learning Rate: 5.74e-06
+--------------------------------------------------
+Epoch 33 Training: 100%|███████████| 65/65 [00:07<00:00,  8.49it/s, loss=0.7014]
+Epoch 33 Validation: 100%|█| 17/17 [00:01<00:00,  9.35it/s, loss=1.0143, acc=64.
+Epoch 33/50:
+  Train Loss: 0.8607
+  Val Loss: 1.0669
+  Val Accuracy: 64.62%
+  Learning Rate: 5.18e-06
+--------------------------------------------------
+Epoch 34 Training: 100%|███████████| 65/65 [00:08<00:00,  7.34it/s, loss=0.4580]
+Epoch 34 Validation: 100%|█| 17/17 [00:02<00:00,  6.88it/s, loss=1.0039, acc=64.
+Epoch 34/50:
+  Train Loss: 0.8556
+  Val Loss: 1.0619
+  Val Accuracy: 64.62%
+  Learning Rate: 4.64e-06
+--------------------------------------------------
+Epoch 35 Training: 100%|███████████| 65/65 [00:08<00:00,  7.25it/s, loss=0.7635]
+Epoch 35 Validation: 100%|█| 17/17 [00:02<00:00,  7.96it/s, loss=1.0376, acc=64.
+Epoch 35/50:
+  Train Loss: 0.8384
+  Val Loss: 1.0699
+  Val Accuracy: 64.62%
+  Learning Rate: 4.12e-06
+--------------------------------------------------
+Epoch 36 Training: 100%|███████████| 65/65 [00:08<00:00,  7.68it/s, loss=0.7886]
+Epoch 36 Validation: 100%|█| 17/17 [00:02<00:00,  7.30it/s, loss=1.0465, acc=65.
+Epoch 36/50:
+  Train Loss: 0.8032
+  Val Loss: 1.0766
+  Val Accuracy: 65.38%
+  Learning Rate: 3.63e-06
+--------------------------------------------------
+Epoch 37 Training: 100%|███████████| 65/65 [00:08<00:00,  7.82it/s, loss=0.5025]
+Epoch 37 Validation: 100%|█| 17/17 [00:02<00:00,  7.77it/s, loss=1.0518, acc=65.
+Epoch 37/50:
+  Train Loss: 0.8234
+  Val Loss: 1.0801
+  Val Accuracy: 65.38%
+  Learning Rate: 3.15e-06
+--------------------------------------------------
+Epoch 38 Training: 100%|███████████| 65/65 [00:08<00:00,  7.27it/s, loss=0.3476]
+Epoch 38 Validation: 100%|█| 17/17 [00:02<00:00,  6.92it/s, loss=1.0371, acc=65.
+Epoch 38/50:
+  Train Loss: 0.8467
+  Val Loss: 1.0747
+  Val Accuracy: 65.00%
+  Learning Rate: 2.71e-06
+--------------------------------------------------
+Epoch 39 Training: 100%|███████████| 65/65 [00:08<00:00,  7.25it/s, loss=0.9625]
+Epoch 39 Validation: 100%|█| 17/17 [00:01<00:00,  8.72it/s, loss=1.0500, acc=65.
+Epoch 39/50:
+  Train Loss: 0.8310
+  Val Loss: 1.0786
+  Val Accuracy: 65.00%
+  Learning Rate: 2.29e-06
+--------------------------------------------------
+Epoch 40 Training: 100%|███████████| 65/65 [00:08<00:00,  7.41it/s, loss=1.6829]
+Epoch 40 Validation: 100%|█| 17/17 [00:02<00:00,  8.31it/s, loss=1.0527, acc=65.
+Epoch 40/50:
+  Train Loss: 0.8142
+  Val Loss: 1.0826
+  Val Accuracy: 65.00%
+  Learning Rate: 1.91e-06
+--------------------------------------------------
+Epoch 41 Training: 100%|███████████| 65/65 [00:07<00:00,  8.20it/s, loss=0.5962]
+Epoch 41 Validation: 100%|█| 17/17 [00:02<00:00,  6.89it/s, loss=1.0592, acc=65.
+Epoch 41/50:
+  Train Loss: 0.8172
+  Val Loss: 1.0833
+  Val Accuracy: 65.00%
+  Learning Rate: 1.56e-06
+--------------------------------------------------
+Epoch 42 Training: 100%|███████████| 65/65 [00:07<00:00,  8.33it/s, loss=0.9118]
+Epoch 42 Validation: 100%|█| 17/17 [00:01<00:00, 10.01it/s, loss=1.0594, acc=65.
+Epoch 42/50:
+  Train Loss: 0.8292
+  Val Loss: 1.0833
+  Val Accuracy: 65.38%
+  Learning Rate: 1.24e-06
+--------------------------------------------------
+Epoch 43 Training: 100%|███████████| 65/65 [00:08<00:00,  8.04it/s, loss=1.0466]
+Epoch 43 Validation: 100%|█| 17/17 [00:02<00:00,  7.68it/s, loss=1.0444, acc=64.
+Epoch 43/50:
+  Train Loss: 0.8607
+  Val Loss: 1.0794
+  Val Accuracy: 64.62%
+  Learning Rate: 9.52e-07
+--------------------------------------------------
+Epoch 44 Training: 100%|███████████| 65/65 [00:07<00:00,  8.28it/s, loss=0.5604]
+Epoch 44 Validation: 100%|█| 17/17 [00:02<00:00,  7.66it/s, loss=1.0517, acc=64.
+Epoch 44/50:
+  Train Loss: 0.8244
+  Val Loss: 1.0798
+  Val Accuracy: 64.62%
+  Learning Rate: 7.02e-07
+--------------------------------------------------
+Epoch 45 Training: 100%|███████████| 65/65 [00:08<00:00,  7.74it/s, loss=0.6167]
+Epoch 45 Validation: 100%|█| 17/17 [00:02<00:00,  6.63it/s, loss=1.0572, acc=65.
+Epoch 45/50:
+  Train Loss: 0.8090
+  Val Loss: 1.0819
+  Val Accuracy: 65.00%
+  Learning Rate: 4.89e-07
+--------------------------------------------------
+Epoch 46 Training: 100%|███████████| 65/65 [00:09<00:00,  6.98it/s, loss=0.3899]
+Epoch 46 Validation: 100%|█| 17/17 [00:02<00:00,  8.15it/s, loss=1.0617, acc=65.
+Epoch 46/50:
+  Train Loss: 0.8181
+  Val Loss: 1.0831
+  Val Accuracy: 65.38%
+  Learning Rate: 3.14e-07
+--------------------------------------------------
+Epoch 47 Training: 100%|███████████| 65/65 [00:09<00:00,  7.03it/s, loss=1.1393]
+Epoch 47 Validation: 100%|█| 17/17 [00:01<00:00,  9.26it/s, loss=1.0630, acc=65.
+Epoch 47/50:
+  Train Loss: 0.8292
+  Val Loss: 1.0838
+  Val Accuracy: 65.38%
+  Learning Rate: 1.77e-07
+--------------------------------------------------
+Epoch 48 Training: 100%|███████████| 65/65 [00:08<00:00,  7.92it/s, loss=0.7710]
+Epoch 48 Validation: 100%|█| 17/17 [00:02<00:00,  7.03it/s, loss=1.0612, acc=65.
+Epoch 48/50:
+  Train Loss: 0.8117
+  Val Loss: 1.0833
+  Val Accuracy: 65.00%
+  Learning Rate: 7.89e-08
+--------------------------------------------------
+Epoch 49 Training: 100%|███████████| 65/65 [00:09<00:00,  6.62it/s, loss=1.5606]
+Epoch 49 Validation: 100%|█| 17/17 [00:02<00:00,  7.63it/s, loss=1.0614, acc=65.
+Epoch 49/50:
+  Train Loss: 0.8090
+  Val Loss: 1.0834
+  Val Accuracy: 65.00%
+  Learning Rate: 1.97e-08
+--------------------------------------------------
+Epoch 50 Training: 100%|███████████| 65/65 [00:08<00:00,  7.39it/s, loss=0.7145]
+Epoch 50 Validation: 100%|█| 17/17 [00:02<00:00,  8.47it/s, loss=1.0614, acc=65.
+Epoch 50/50:
+  Train Loss: 0.8063
+  Val Loss: 1.0834
+  Val Accuracy: 65.00%
+  Learning Rate: 0.00e+00
+--------------------------------------------------
+Training completed. Best validation accuracy: 66.15%
+训练完成！最佳准确率: 66.15%
+
+Process finished with exit code 0
