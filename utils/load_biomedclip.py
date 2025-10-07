@@ -42,6 +42,10 @@ def test_feature_extractor(model_path):
     model,preprocess,tokenizer=load_biomedclip_model(model_path)
     model.eval()
 
+    print("---------------START---------------")
+    print(model)
+    print("--------------- END ---------------")
+
     #测试图像
     test_image=torch.randn(1,3,224,224)
     text_text=["what is this image?"]

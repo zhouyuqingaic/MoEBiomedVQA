@@ -5,7 +5,10 @@ os.environ['https_proxy'] = 'http://10.109.70.3:7897'
 from utils.load_biomedclip import load_biomedclip_model
 import json
 import torch
-from torch.utils.data import Dataset
+import numpy as np
+from torch.utils.data import Dataset,Subset
+from sklearn.model_selection import train_test_split
+import numpy as np
 from PIL import Image
 from transformers import AutoTokenizer, AutoFeatureExtractor,CLIPTokenizer,CLIPFeatureExtractor
 import pandas as pd
@@ -102,11 +105,51 @@ def create_data_loaders(preprocess,tokenizer,json_path, image_dir, batch_size=32
     )
 
     # 分割训练集和验证集 (80%训练, 20%验证)
-    train_size = int(0.8 * len(full_dataset))
-    val_size = len(full_dataset) - train_size
-    train_dataset, val_dataset = torch.utils.data.random_split(
-        full_dataset, [train_size, val_size]
-    )
+    # train_size = int(0.8 * len(full_dataset))
+    # val_size = len(full_dataset) - train_size
+    # #随机划分
+    # train_dataset, val_dataset = torch.utils.data.random_split(
+    #     full_dataset, [train_size, val_size]
+    # )
+
+    """
+    训练集包含所有“只出现 1 次”的类别样本（否则无法分层）；
+    验证集的类别都至少出现过 2 次，更符合分层要求；
+    整体仍尽量保持原来的 8:2 比例（极端情况下会略有偏差）。
+    """
+    
+    # … 创建 full_dataset 后
+    indices = np.arange(len(full_dataset))
+    y = full_dataset.encoded_answers
+
+    # 1) 找到“只出现 1 次”的类别与样本索引
+    counts = np.bincount(y)
+    singleton_classes = np.where(counts < 2)[0]  # 只出现 1 次的类
+    singleton_mask = np.isin(y, singleton_classes)
+    idx_singleton = indices[singleton_mask]  # 这些样本 => 全部进训练集
+    idx_rest = indices[~singleton_mask]
+    y_rest = y[~singleton_mask]
+
+    # 2) 对剩余样本做分层切分（若仍无法分层则退回随机切分）
+    from sklearn.model_selection import train_test_split
+    if len(y_rest) > 0 and (np.bincount(y_rest) >= 2).all() and len(np.unique(y_rest)) >= 2:
+        train_idx_rest, val_idx = train_test_split(
+            idx_rest, test_size=0.2, random_state=42, stratify=y_rest
+        )
+    else:
+        # 退化：样本或类别仍不满足分层要求，就随机切分
+        train_idx_rest, val_idx = train_test_split(
+            idx_rest, test_size=0.2, random_state=42, shuffle=True
+        )
+
+    # 3) 合并训练索引（包含所有 singleton）
+    train_idx = np.concatenate([idx_singleton, train_idx_rest])
+
+    # 4) 构建 Subset
+    train_dataset = Subset(full_dataset, train_idx.tolist())
+    val_dataset = Subset(full_dataset, val_idx.tolist())
+
+
 
     # 创建数据加载器
     train_loader = torch.utils.data.DataLoader(
@@ -115,6 +158,9 @@ def create_data_loaders(preprocess,tokenizer,json_path, image_dir, batch_size=32
     val_loader = torch.utils.data.DataLoader(
         val_dataset, batch_size=batch_size, shuffle=False, num_workers=4
     )
+
+
+
 
     return train_loader, val_loader, full_dataset.num_answers, full_dataset.label_encoder
 
