@@ -153,10 +153,18 @@ def create_data_loaders(preprocess,tokenizer,json_path, image_dir, batch_size=32
 
     # 创建数据加载器
     train_loader = torch.utils.data.DataLoader(
-        train_dataset, batch_size=batch_size, shuffle=True, num_workers=4
+        train_dataset, batch_size=batch_size, shuffle=True,
+        num_workers=4,  # ↑
+        pin_memory=True,  # ↑
+        # persistent_workers=True,  # ↑ 复用 worker，稳定吞吐
+        # prefetch_factor=12,  # ↑ 每 worker 预取更多 batch
     )
     val_loader = torch.utils.data.DataLoader(
-        val_dataset, batch_size=batch_size, shuffle=False, num_workers=4
+        val_dataset, batch_size=batch_size, shuffle=False,
+        num_workers=4,  # ↑
+        pin_memory=True,  # ↑
+        # persistent_workers=True,  # ↑ 复用 worker，稳定吞吐
+        # prefetch_factor=12,  # ↑ 每 worker 预取更多 batch
     )
 
 

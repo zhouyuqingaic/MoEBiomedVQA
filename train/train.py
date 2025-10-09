@@ -6,6 +6,7 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 import numpy as np
 from tqdm import tqdm
 import warnings
+from torch.optim.lr_scheduler import SequentialLR, LinearLR, CosineAnnealingLR
 from typing import List,Tuple
 from math import isfinite
 
@@ -26,7 +27,11 @@ def get_param_groups(
             "visual.",  # 显式加点，避免误伤如 'text_feature_projection'
             "text.",  # 显式加点，保证 text.* 都进 backbone
             "image_encoder", "text_encoder", "clip",
-            "model.", "encoder.", "vision"
+            "model.", "encoder.", "vision",
+            # === 新增，适配你的封装层级 ===
+            "backbone.",          # 直接命中所有 *.backbone.*
+            "main.backbone.",     # Ensembler 下的主模型主干
+            "bypass.backbone.",   # （通常冻结）旁路主干
         ]
 
     if head_patterns is None:
@@ -88,8 +93,8 @@ class UnifiedVQATrainer:
 
         self.criterion = nn.CrossEntropyLoss()
         self.optimizer = optim.AdamW([
-            {'params': backbone_params, 'lr': 5e-6, 'weight_decay': 0.01},
-            {'params': head_params,     'lr': 2e-4, 'weight_decay': 0.0},
+            {'params': backbone_params, 'lr': 5e-6, 'weight_decay': 1e-5},
+            {'params': head_params,     'lr': 2e-4, 'weight_decay': 1e-4},
         ])
         # 初始化
         self.scaler = torch.amp.GradScaler('cuda', enabled=self.use_amp)
@@ -110,7 +115,7 @@ class UnifiedVQATrainer:
             cls_probs = None
         return logits, aux, fusion_probs, cls_probs
 
-    def _maybe_set_gate_temperature(self, epoch, num_epochs, t0=1.5, t1=1.0):
+    def _maybe_set_gate_temperature(self, epoch, num_epochs, t0=2.5, t1=1.0):
         # 如果模型提供了 setter，则退火门控温度；否则忽略
         if hasattr(self.model, "set_gate_temperature"):
             tau = t1 + (t0 - t1) * max(0, (num_epochs - 1 - epoch)) / max(1, num_epochs - 1)
@@ -159,7 +164,8 @@ class UnifiedVQATrainer:
             attention_mask= batch['attention_mask'].to(self.device)
             labels        = batch['labels'].to(self.device)
 
-            with torch.cuda.amp.autocast(enabled=self.use_amp):
+            # with torch.cuda.amp.autocast(enabled=self.use_amp):
+            with torch.amp.autocast('cuda', enabled=self.use_amp):
                 outputs = self.model(pixel_values, input_ids, attention_mask)
                 logits, _, _, _ = self._parse_outputs(outputs)
                 loss = self.criterion(logits, labels)
@@ -174,7 +180,24 @@ class UnifiedVQATrainer:
 
     def train(self, num_epochs=300, save_path="checkpoints/best.pth"):
         os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
-        scheduler = CosineAnnealingLR(self.optimizer, T_max=num_epochs)
+        # scheduler = CosineAnnealingLR(self.optimizer, T_max=num_epochs)
+
+        warmup_epochs = 10  # 也可设为 5
+        warmup = LinearLR(
+            self.optimizer,
+            start_factor=0.01,  # 从 1% 线性抬到 100%
+            end_factor=1.0,
+            total_iters=warmup_epochs
+        )
+        cosine = CosineAnnealingLR(
+            self.optimizer,
+            T_max=max(1, num_epochs - warmup_epochs)
+        )
+        scheduler = SequentialLR(
+            self.optimizer,
+            schedulers=[warmup, cosine],
+            milestones=[warmup_epochs]
+        )
 
         best_acc = 0.0
         for epoch in range(num_epochs):

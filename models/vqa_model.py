@@ -4,6 +4,7 @@ import torch
 import open_clip
 import json
 import os
+import math
 
 class MOEEnhanceBiomedVQA(nn.Module):
     def __init__(self, model, num_answers, hidden_dim=512, dropout=0.3,
@@ -56,33 +57,6 @@ class MOEEnhanceBiomedVQA(nn.Module):
             self.classifier.classifier_gate.temperature = float(tau)
 
     def forward(self, pixel_values, input_ids, attention_mask):
-        # # 1) 优先使用 encode_image / encode_text（很多 CLIP 封装都提供）
-        # if hasattr(self.backbone, "encode_image") and hasattr(self.backbone, "encode_text"):
-        #     img_feat = self.backbone.encode_image(pixel_values)
-        #     # encode_text 有的只接收 input_ids，有的支持 attention_mask——做个兜底
-        #     try:
-        #         txt_feat = self.backbone.encode_text(input_ids=input_ids, attention_mask=attention_mask)
-        #     except TypeError:
-        #         txt_feat = self.backbone.encode_text(input_ids)
-        # else:
-        #     # 2) 没有 encode_* 时，检查 forward 的签名
-        #     # 2a) 常见：forward(image, text_tokens)
-        #     try:
-        #         img_feat, txt_feat = self.backbone(pixel_values, input_ids)
-        #     except TypeError:
-        #         # 2b) 一些实现要求把文本打包成 dict（HF BERT 风格）
-        #         txt_inputs = {"input_ids": input_ids, "attention_mask": attention_mask}
-        #         img_feat, txt_feat = self.backbone(pixel_values, txt_inputs)
-        #
-        # # 后续流程不变
-        # fused, fusion_probs = self.fusion(img_feat, txt_feat)
-        # logits = self.classifier(fused)
-        # return {
-        #     "logits": logits,
-        #     "auxiliary_loss": torch.tensor(0.0, device=logits.device),
-        #     "fusion_gate_weights": fusion_probs,
-        #     "classifier_gate_weights": None
-        # }
 
         # —— 取 backbone 特征（已兼容 encode_* / forward 两种写法）——
         if hasattr(self.backbone, "encode_image") and hasattr(self.backbone, "encode_text"):
@@ -98,16 +72,46 @@ class MOEEnhanceBiomedVQA(nn.Module):
                 txt_inputs = {"input_ids": input_ids, "attention_mask": attention_mask}
                 img_feat, txt_feat = self.backbone(pixel_values, txt_inputs)
 
-        # —— 融合端 MoE：输出 fused（给可视化/对齐用，可不直接分类）——
-        fused, fusion_probs = self.fusion(img_feat, txt_feat)
+        # # —— 融合端 MoE：输出 fused（给可视化/对齐用，可不直接分类）——
+        # fused, fusion_probs = self.fusion(img_feat, txt_feat)
+        #
+        # # 若后续加负载均衡/稀疏正则，在此累加
+        # # 给 MoE 加负载均衡/熵辅助损失
+        # aux=self._balance_loss(fusion_probs)
+        #
+        # # —— 分类头 MoE：吃 [img;txt] 拼接，直出 logits ——   ★ 新增/替换
+        # x_cls = torch.cat([img_feat, txt_feat], dim=1)  # [B, 1024]
+        # logits, cls_gate = self.classifier(x_cls)  # [B, C], [B, E]
+        #
+        # cls_probs = torch.softmax(cls_gate, dim=-1)  # cls_gate 是分类头返回的 logits
+        # aux_fusion = self._balance_loss(fusion_probs)
+        # aux_cls = self._balance_loss(cls_probs)
+        # aux = aux_fusion + 0.5 * aux_cls  # 分类头给半权重即可
+        #
+        # return {
+        #     "logits": logits,
+        #     "auxiliary_loss": aux,
+        #     "fusion_gate_weights": fusion_probs,
+        #     "classifier_gate_weights": cls_gate
+        # }
 
-        # —— 分类头 MoE：吃 [img;txt] 拼接，直出 logits ——   ★ 新增/替换
-        x_cls = torch.cat([img_feat, txt_feat], dim=1)  # [B, 1024]
-        logits, cls_gate = self.classifier(x_cls)  # [B, C], [B, E]
+        # fused_feat, fuse_meta = self.fusion(img_feat, txt_feat)
+        # logits, cls_meta = self.classifier(fused_feat)
+
+        # 为：
+        fused_feat, fuse_meta = self.fusion(img_feat, txt_feat)
+        x_cls = torch.cat([img_feat, txt_feat], dim=1)  # [B, img_dim+txt_dim]
+        logits, cls_meta = self.classifier(x_cls)
+
+        aux = torch.tensor(0.0, device=logits.device)
+        if isinstance(fuse_meta, dict) and "aux_loss" in fuse_meta:
+            aux = aux + fuse_meta["aux_loss"]
+        if isinstance(cls_meta, dict) and "aux_loss" in cls_meta:
+            aux = aux + cls_meta["aux_loss"]
 
         return {
             "logits": logits,
-            "auxiliary_loss": torch.tensor(0.0, device=logits.device),  # 若后续加负载均衡/稀疏正则，在此累加
-            "fusion_gate_weights": fusion_probs,
-            "classifier_gate_weights": cls_gate
+            "auxiliary_loss": aux,
+            "fusion_gate_weights": fuse_meta.get("gate_probs", None),
+            "classifier_gate_weights": cls_meta.get("gate_probs", None) if isinstance(cls_meta, dict) else None,
         }

@@ -77,7 +77,7 @@ class MultiExpertFusion(nn.Module):
         # —— 你已有的 self.experts 列表在此之上定义 —— #
         self.num_experts = len(self.experts)  # 修复：用实际专家数
         # 门控：只产出 logits，top-k 在 forward 里做一次
-        self.gate = MOEGate(input_dim, self.num_experts,
+        self.gate = MOEGate(input_dim*4, self.num_experts,
                             top_k=self.expert_top_k,
                             temperature=gate_temperature,
                             gumbel_noise=gate_gumbel)
@@ -111,12 +111,20 @@ class MultiExpertFusion(nn.Module):
         # 基础特征
         base_fusion = torch.cat([img_features, txt_features], dim=1)  # [B, 2*F]
 
-        # —— 1) 路由：仅一次 top-k —— #
-        gate_input = 0.5 * (img_features + txt_features)              # [B, F]
-        logits = self.gate(gate_input)                                # [B, E]
+        # # —— 1) 路由：仅一次 top-k —— #
+        # gate_input = 0.5 * (img_features + txt_features)              # [B, F]
+        # logits = self.gate(gate_input)                                # [B, E]
+
+        #让门控“看得懂关系”，别再用均值做路由
+        v, t = img_features, txt_features
+        gate_input = torch.cat([v, t, v * t, (v - t).abs()], dim=1)  # [B, 4F]
+        logits = self.gate(gate_input)  # [B, E]
+
         # 稳定 softmax：减去每行 max
         topk_w_raw, topk_idx = torch.topk(logits, self.expert_top_k, dim=-1)  # [B,K]
-        topk_w = torch.softmax(topk_w_raw, dim=-1)                                 # [B,K]
+        # topk_w = torch.softmax(topk_w_raw, dim=-1)                                 # [B,K]
+        #稳定 softmax，避免数值飙升 
+        topk_w = torch.softmax(topk_w_raw - topk_w_raw.max(dim=-1, keepdim=True).values, dim=-1)
 
         # —— 2) 懒计算：只前向“被选择”的专家 —— #
         # 找到本 batch 用到的专家集合
@@ -131,18 +139,51 @@ class MultiExpertFusion(nn.Module):
         # 残差与投影
         out = self.output_proj(fused) + self.residual(base_fusion)
 
-        # —— 3) 统计信息（用于 aux loss / 监控） —— #
+        # # —— 3) 统计信息（用于 aux loss / 监控） —— #
+        # with torch.no_grad():
+        #     # 负载：每个专家被选中的次数（归一化）
+        #     counts = torch.bincount(uniq_eids, minlength=self.num_experts).float()  # [E] 仅粗略统计
+        #     # 门控熵（越大越均匀）
+        #     probs = torch.softmax(logits, dim=-1)                                   # [B, E]
+
+        # —— 3) 统计信息 + 负载均衡 aux loss（以 topk 为准） —— #
+        # 说明：
+        # - importance: 各专家平均被选中的“概率/频度”近似
+        # - load: 各专家在本 batch 被选中的样本占比（基于 topk 索引的严格计数）
+        B, K = topk_idx.size()  # [B, K]
+
+        # 每个专家被 top-k 命中的总次数（严格计数）
+        counts = torch.bincount(
+            topk_idx.reshape(-1),
+            minlength=self.num_experts
+        ).float().to(logits.device)                         # [E]
+
+        # 负载（被分配到该专家的样本占比）
+        load = counts / B                                   # [E]
+
+        # 重要性（门控的平均分配情况，近似用命中频次/B/K）
+        importance = counts / (B * K)                       # [E]
+        # 也可改成：importance = torch.softmax(logits, dim=-1).mean(dim=0)
+
+        # 负载均衡损失（Shazeer 风格）
+        aux_loss = (importance * load).sum() * 0.02         # 系数可调 0.01~0.05
+
+        # （可选）门控熵用于监控
         with torch.no_grad():
-            # 负载：每个专家被选中的次数（归一化）
-            counts = torch.bincount(uniq_eids, minlength=self.num_experts).float()  # [E] 仅粗略统计
-            load = counts / counts.sum().clamp_min(1.0)                             # [E]
-            # 门控熵（越大越均匀）
-            probs = torch.softmax(logits, dim=-1)                                   # [B, E]
-            entropy = (-probs * (probs.clamp_min(1e-9)).log()).sum(dim=-1).mean()   # scalar
+            probs = torch.softmax(logits, dim=-1)           # [B, E]
+            entropy = (-probs.clamp_min(1e-9).log() * probs).sum(dim=-1).mean()
+
+        # 返回“主输出 + meta”
+        meta = {
+            "gate_probs": probs,  # [B, E]
+            "gate_topk_idx": topk_idx,  # [B, K]
+            "aux_loss": aux_loss,  # 标量张量
+            "gate_entropy": entropy,  # 标量张量
+        }
 
         # 返回与原接口兼容：主输出 + gate 权重（这里给概率）
         # 若你想严丝合缝兼容旧签名，可把 gate_weights 定义为 probs 或者把 topk 稀疏权重返回
-        return out, probs
+        return out, meta
 
 
 class MultiExpertClassifier(nn.Module):
@@ -195,7 +236,9 @@ class MultiExpertClassifier(nn.Module):
         assert self.expert_top_k >= 1, "expert_top_k 必须 ≥ 1"
 
         # 4) 用“真实专家数”创建门控（MOEGate 仍需要知道输出维度）
-        self.classifier_gate = MOEGate(input_dim, self.num_experts, self.expert_top_k)
+        self.classifier_gate = MOEGate(input_dim,
+                                       self.num_experts,
+                                       self.expert_top_k)
 
     def forward(self, x):
         gate_logits = self.classifier_gate(x)  # [B, E]
