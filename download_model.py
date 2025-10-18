@@ -215,6 +215,9 @@ def main():
     # 4) 本地加载+测试
     print("[*] Loading model from local cache and running a zero-shot test ...")
     model, preprocess, tokenizer = load_openclip_from_local(repo_id)
+
+    print(f"model:\n{model}\n")
+
     labels = [
         "adenocarcinoma histopathology",
         "brain MRI",

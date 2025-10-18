@@ -101,6 +101,18 @@ class TrainConfig:
     eval_temp: float = 1.8
 
 
+    # 开关与权重，以及可选的 MaPLe 深度/提示数
+    # 对齐/提示（新）
+    use_itc: bool = True
+    use_itm: bool = True
+    lambda_itc: float = 0.5
+    lambda_itm: float = 0.5
+    itc_temp: float = 0.07           # 与 CLIP 一致
+
+    maple_num_layers: int = 6        # MaPLe 注入层数 L
+    maple_num_prompts: int = 8       # 每层提示个数 N
+    maple_dropout: float = 0.1
+
 # =============================
 # 2) 通用工具
 # =============================
@@ -154,7 +166,11 @@ def build_model(num_classes: int,
                 backbone_path: str,
                 proj_norm: bool = True,
                 extreme: bool = False,
-                compute_only_topk: bool = True) -> nn.Module:
+                compute_only_topk: bool = True,
+                maple_num_layers: int = 6,
+                maple_num_prompts: int = 8,
+                maple_dropout: float = 0.1
+                ) -> nn.Module:
     """构建 MoE Biomed VQA 模型，并（可选）注入 EXTREME 专家集合。"""
     fusion_dim = 2048  # 融合特征统一维度
     model = MoEBiomedVQAModel(
@@ -172,6 +188,10 @@ def build_model(num_classes: int,
         head_post_dropout=0.1,
         aux_weight=0.02,
         compute_only_topk=compute_only_topk,
+
+        maple_num_layers=maple_num_layers,
+        maple_num_prompts=maple_num_prompts,
+        maple_dropout=maple_dropout,
     )
 
     if extreme:
@@ -184,6 +204,7 @@ def build_model(num_classes: int,
                 model.set_experts(fusion_experts=fusion_experts, head_experts=head_experts)  # type: ignore
         except Exception as e:
             print(f"【警告】EXTREME 专家注入失败，回退到默认专家：{e!r}")
+
     return model
 
 
@@ -244,6 +265,14 @@ class Trainer:
         if resume:
             self._load(resume)
 
+        # 冻结骨干后，把配置覆盖到模型
+        # 把配置覆盖到模型（ITC/ITM & MaPLe），若模型支持这些属性（新）
+        if hasattr(self.model, "use_itc"): self.model.use_itc = True
+        if hasattr(self.model, "use_itm"): self.model.use_itm = True
+        if hasattr(self.model, "lambda_itc"): self.model.lambda_itc = 0.5
+        if hasattr(self.model, "lambda_itm"): self.model.lambda_itm = 0.5
+        if hasattr(self.model, "itc_temp"): self.model.itc_temp = 0.07
+
     # --------- 工具 ---------
     def _set_gate_tau(self, tau: float) -> None:
         if hasattr(self.model, "set_gate_temperature"):
@@ -293,11 +322,26 @@ class Trainer:
             self.optimizer.zero_grad(set_to_none=True)
 
             with torch.autocast(device_type='cuda', dtype=self.amp_dtype, enabled=self.use_amp):
+                # 注释原来的
+                # out = self.model(pixel_values, input_ids, attention_mask)
+                # logits = out["logits"]
+                # aux = out.get("aux_loss", torch.tensor(0.0, device=logits.device, dtype=logits.dtype))
+                # loss_main = self.criterion(logits.float(), labels)
+                # loss = loss_main + aux
+
+                # 把 ITC/ITM 加权进总损失
                 out = self.model(pixel_values, input_ids, attention_mask)
                 logits = out["logits"]
                 aux = out.get("aux_loss", torch.tensor(0.0, device=logits.device, dtype=logits.dtype))
                 loss_main = self.criterion(logits.float(), labels)
-                loss = loss_main + aux
+                # === 新增：旁路对齐损失（训练期模型会返回这两项；推理/验证期默认不算） ===
+                loss_itc = out.get("loss_itc", torch.tensor(0.0, device=logits.device, dtype=logits.dtype))
+                loss_itm = out.get("loss_itm", torch.tensor(0.0, device=logits.device, dtype=logits.dtype))
+                loss = loss_main + aux \
+                       + getattr(self.model, "lambda_itc", 0.0) * loss_itc \
+                       + getattr(self.model, "lambda_itm", 0.0) * loss_itm
+
+
 
             if self.scaler.is_enabled():
                 self.scaler.scale(loss).backward()
@@ -315,7 +359,15 @@ class Trainer:
             main_meter += float(loss_main)
             aux_meter += float(aux)
             n += 1
-            pbar.set_postfix(主损=f"{float(loss_main):.4f}", 辅损=f"{float(aux):.4f}")
+            # pbar.set_postfix(主损=f"{float(loss_main):.4f}", 辅损=f"{float(aux):.4f}")
+
+            # 把进度条的 set_postfix 加两项
+            pbar.set_postfix(
+                主损=f"{float(loss_main):.4f}",
+                辅损=f"{float(aux):.4f}",
+                ITC=f"{float(loss_itc):.4f}",
+                ITM=f"{float(loss_itm):.4f}",
+            )
 
         return main_meter / max(n, 1), aux_meter / max(n, 1)
 
@@ -393,6 +445,17 @@ def main():
         "tau_end": 1.0,
         "eval_temp": 1.8,
         "save_name": "moe_biomed_vqa.pth",
+
+        # === 对齐与提示（新增覆盖） ===
+        "use_itc": True,
+        "use_itm": False,
+        "lambda_itc": 0.5,
+        "lambda_itm": 0.5,
+        "itc_temp": 0.07,
+        "maple_num_layers": 6,
+        "maple_num_prompts": 8,
+        "maple_dropout": 0.1,
+
     }
 
     cfg = TrainConfig(**args)
@@ -427,7 +490,25 @@ def main():
         proj_norm=cfg.proj_norm,
         extreme=bool(cfg.extreme),
         compute_only_topk=bool(cfg.compute_only_topk),
+        # ↓↓↓ 把 cfg 的值透传进去 ↓↓↓
+        maple_num_layers=cfg.maple_num_layers,
+        maple_num_prompts=cfg.maple_num_prompts,
+        maple_dropout=cfg.maple_dropout,
     )
+    model.use_itc = args['use_itc']
+    model.use_itm = args['use_itm']
+    model.lambda_itc = args['lambda_itc']
+    model.lambda_itm = args['lambda_itm']
+    model.itc_temp = args['itc_temp']
+
+
+    # 调用之后、构造 Trainer 之前，用这些 cfg 值把模型和 maple 参数覆盖一次
+    # 用 cfg 覆盖模型的 ITC/ITM & MaPLe 超参（保持可配置）
+    if hasattr(model, "use_itc"):      model.use_itc = bool(cfg.use_itc)
+    if hasattr(model, "use_itm"):      model.use_itm = bool(cfg.use_itm)
+    if hasattr(model, "lambda_itc"):   model.lambda_itc = float(cfg.lambda_itc)
+    if hasattr(model, "lambda_itm"):   model.lambda_itm = float(cfg.lambda_itm)
+    if hasattr(model, "itc_temp"):     model.itc_temp = float(cfg.itc_temp)
 
     # 4) 训练器
     trainer = Trainer(

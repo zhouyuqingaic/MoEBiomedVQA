@@ -21,6 +21,8 @@ MoE-BiomedVQA 主模型（高可读性 & 注释丰富版）
 from typing import Dict,List,Optional,Tuple
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+from torch.nn import TransformerEncoderLayer, TransformerEncoder
 
 
 # 1) 本地 BiomedCLIP 封装（你前面已落盘）：支持离线加载与稳定的投影向量输出
@@ -189,14 +191,22 @@ class MoEBiomedVQAModel(nn.Module):
                  compute_only_topk: bool = True,
                  # 专家清单（可外部注入；未给则构造默认“重型且互补”组合）
                  fusion_experts: Optional[List[nn.Module]] = None,
-                 head_experts: Optional[List[nn.Module]] = None) -> None:
+                 head_experts: Optional[List[nn.Module]] = None,
+
+                 # === 新增：MaPLe 超参 ===
+                 maple_num_layers: int = 6,
+                 maple_num_prompts: int = 8,
+                 maple_dropout: float = 0.1) -> None:
         super().__init__()
 
         # --- 1) Backbone（暴露为 .backbone，Trainer 可冻结前若干 epoch） ---
         self.backbone = BiomedCLIPBackbone(
             model_path=backbone_path,
             proj_norm=proj_norm,
-            # local_files_only=local_files_only
+            # 把 MaPLe 超参在这里传进去，让 backbone 初始化时就正确建参
+            maple_num_layers=maple_num_layers,
+            maple_num_prompts=maple_num_prompts,
+            maple_dropout=maple_dropout,
         )
 
         print(f"\n\nself.backbone:{self.backbone}\n\n")
@@ -258,6 +268,105 @@ class MoEBiomedVQAModel(nn.Module):
         # --- 5) 验证阶段的温度校准（Trainer 在 validate 前可临时修改） ---
         self.eval_temperature: float = 1.0
 
+        # === ITC/ITM 旁路：训练期用，推理期不走 ===
+        # 开关（你也可以把这些做成 __init__ 的参数）
+        self.use_itc: bool = True         # 图文对比（InfoNCE）
+        self.use_itm: bool = True         # 图文匹配（二分类）
+        self.lambda_itc: float = 0.5
+        self.lambda_itm: float = 0.5
+        self.itc_temp: float = 0.07       # 与 CLIP 一致的温度
+
+        # 共享嵌入空间维度：简单取 img/txt 中较小者
+        d_img, d_txt = self.backbone.img_dim, self.backbone.txt_dim
+        d_shared = min(d_img, d_txt)
+
+        # ITC 的线性投影头（很小，不影响主干与 MoE）
+        self.itc_img_proj = nn.Linear(d_img, d_shared, bias=False)
+        self.itc_txt_proj = nn.Linear(d_txt, d_shared, bias=False)
+
+        # ITM 的轻量融合 Encoder + 线性头（同样很小）
+        nhead = max(1, d_shared // 64)
+        enc_layer = TransformerEncoderLayer(
+            d_model=d_shared, nhead=nhead, dim_feedforward=d_shared*4, dropout=0.1, batch_first=True
+        )
+        self.itm_encoder = TransformerEncoder(enc_layer, num_layers=2)
+        self.itm_head = nn.Linear(d_shared, 1)   # Sigmoid 放到 loss 里处理
+
+        # 基于 backbone 的层内隐藏维度（BERT/ViT 一般 768）
+        hidden_text_dim  = int(self.backbone.hf_text.config.hidden_size) if hasattr(self.backbone, "hf_text") else int(self.backbone.text_width)
+        hidden_vision_dim = int(self.backbone.v_pos_embed.shape[-1])
+        d_shared = min(self.backbone.img_dim, self.backbone.txt_dim)  # 你已有
+
+        self.itm_txt_seq_proj = nn.Linear(hidden_text_dim,  d_shared, bias=False)  # 768->d_shared
+        self.itm_img_seq_proj = nn.Linear(hidden_vision_dim, d_shared, bias=False) # 768->d_shared
+
+
+    def _compute_itc(self, img_feat: torch.Tensor, txt_feat: torch.Tensor) -> torch.Tensor:
+        """
+        ITC：对比学习（batch 内 InfoNCE） 
+        :param img_feat: 
+        :param txt_feat: 
+        :return: 
+        """
+        if not self.use_itc:
+            return img_feat.new_zeros([])
+
+        zi = F.normalize(self.itc_img_proj(img_feat), dim=-1)  # [B, D]
+        zt = F.normalize(self.itc_txt_proj(txt_feat), dim=-1)  # [B, D]
+
+        logits_i2t = zi @ zt.t() / self.itc_temp  # [B, B]
+        logits_t2i = zt @ zi.t() / self.itc_temp  # [B, B]
+
+        labels = torch.arange(zi.size(0), device=zi.device)
+        loss_i2t = F.cross_entropy(logits_i2t, labels)
+        loss_t2i = F.cross_entropy(logits_t2i, labels)
+        return 0.5 * (loss_i2t + loss_t2i)
+
+    def _compute_itm(self,
+                     pixel_values: torch.Tensor,
+                     input_ids: torch.Tensor,
+                     attention_mask: torch.Tensor) -> torch.Tensor:
+        """
+        ITM：多模态融合后二分类（含硬负样本）
+        :param pixel_values:
+        :param input_ids:
+        :param attention_mask:
+        :return:
+        """
+        if not self.use_itm:
+            return pixel_values.new_zeros([])
+
+        # 1) 先跑 MaPLe 的 token 级序列：文本（含CLS）→缓存P_txt；视觉从第0层用F(P_txt)
+        txt_seq = self.backbone.encode_text_tokens_with_maple(input_ids, attention_mask)   # [B, T_txt, D_txt]
+        img_seq = self.backbone.encode_image_tokens_with_maple(pixel_values)               # [B, T_img, D_img]
+
+        # 2) 线性对齐到共享维度（与 ITC 的 d_shared 对齐）
+        d_shared = self.itm_head.in_features
+        # txt_seq = self.itc_txt_proj(txt_seq)   # [B, T_txt, D]
+        # img_seq = self.itc_img_proj(img_seq)   # [B, T_img, D]
+        txt_seq = self.itm_txt_seq_proj(txt_seq)  # 768->d_shared（序列专用）
+        img_seq = self.itm_img_seq_proj(img_seq)  # 768->d_shared（序列专用）
+
+        # 3) 拼正样本序列： [CLS+TEXT ...] + [SEP(零向量)] + [PATCHES...]
+        sep = torch.zeros(txt_seq.size(0), 1, d_shared, device=txt_seq.device, dtype=txt_seq.dtype)
+        fusion_pos = torch.cat([txt_seq, sep, img_seq], dim=1)                 # [B, L, D]
+        fused_pos = self.itm_encoder(fusion_pos)
+        logit_pos = self.itm_head(fused_pos[:, 0, :]).squeeze(-1)              # [B] 取CLS
+
+        # 4) 构造“硬负样本”：打乱图像顺序（保持文本不变）
+        B = input_ids.size(0)
+        perm = torch.randperm(B, device=txt_seq.device)
+        img_seq_neg = img_seq[perm]                                            # [B, T_img, D]
+        fusion_neg = torch.cat([txt_seq, sep, img_seq_neg], dim=1)
+        fused_neg = self.itm_encoder(fusion_neg)
+        logit_neg = self.itm_head(fused_neg[:, 0, :]).squeeze(-1)              # [B]
+
+        # 5) 二元交叉熵：正样本=1，负样本=0
+        loss_pos = F.binary_cross_entropy_with_logits(logit_pos, torch.ones_like(logit_pos))
+        loss_neg = F.binary_cross_entropy_with_logits(logit_neg, torch.zeros_like(logit_neg))
+        return 0.5 * (loss_pos + loss_neg)
+
+
     # ----------------- 训练期辅助：门控温度退火 -----------------
     def set_gate_temperature(self, tau: float) -> None:
         """
@@ -312,12 +421,21 @@ class MoEBiomedVQAModel(nn.Module):
         if (not self.training) and (self.eval_temperature != 1.0):
             logits = logits / max(float(self.eval_temperature), 1e-6)
 
-        return {
+        # === 旁路对齐损失（仅训练期；推理期不走） ===
+        out = {
             "logits": logits,
             "aux_loss": aux_loss,
             "fusion_gate_weights": meta_fuse["gate_probs"],
             "classifier_gate_weights": meta_head["gate_probs"],
         }
+
+        if self.training:  # 或者按你的 flag: if compute_losses:
+            # ITC 用全局向量；ITM 用 MaPLe 的 token 序列
+            out["loss_itc"] = self._compute_itc(img_feat, txt_feat) if self.use_itc else logits.new_zeros([])
+            out["loss_itm"] = self._compute_itm(pixel_values, input_ids,
+                                                attention_mask) if self.use_itm else logits.new_zeros([])
+
+        return out
 
 
 
